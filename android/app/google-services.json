@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "480371033532",
+    "project_id": "trading-app-a376a",
+    "storage_bucket": "trading-app-a376a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:480371033532:android:bd15c5e255b0eaaf0057b9",
+        "android_client_info": {
+          "package_name": "com.example.trading_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "480371033532-sblcj9jt4vhv4r9g11a62k1e535jejrf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.trading_app",
+            "certificate_hash": "1e10824845e07c516774c11a68f49ef1dd9540b9"
+          }
+        },
+        {
+          "client_id": "480371033532-kkcn97paeof2lji3jbc0nmjdqeocjace.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCEK148WLrbKBbaiKKU_hOvnEWPShyMVs4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "480371033532-kkcn97paeof2lji3jbc0nmjdqeocjace.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
