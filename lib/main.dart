@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:trading_app/features/splash_screen/presentation/splash_view/splash_screen.dart';
 
 import 'firebase_options.dart';
 
@@ -20,6 +21,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Flutter Trading app',
       theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.deepPurple)),
+      home: SplashScreen(),
     );
   }
 }
