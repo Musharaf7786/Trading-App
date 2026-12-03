@@ -18,6 +18,7 @@ dependencies:
 
   #database data_management:
   sqflite: any
+  shared_preferences: ^2.5.6
 
   #firebase management
   firebase_auth: ^6.0.2
