@@ -1,7 +1,3 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
-
-import '../../domain/entities/stock_quote.dart';
-
 abstract class WatchlistEvent {}
 
 // Load watchlists
@@ -63,12 +59,4 @@ class ReorderStocksEvent extends WatchlistEvent {
     required this.oldIndex,
     required this.newIndex,
   });
-}
-
-// Live price update
-
-class LivePricesUpdated extends WatchlistEvent {
-  final Map<String, StockQuote> quotes;
-
-  LivePricesUpdated(this.quotes);
 }

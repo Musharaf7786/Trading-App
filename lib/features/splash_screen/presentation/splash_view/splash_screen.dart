@@ -1,13 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:trading_app/features/watch_list/presentation/watchlist_view/watchlist_screen.dart';
 
-import '../../../../core/common_custom_widgets/custom_dialog.dart';
 import '../../../../core/theme/app_colors.dart';
 
-import '../../../../services/google_services.dart';
 import '../../../auth_selection/presentation/auth_selection_view/auth_selection_view.dart';
 import '../../../dashboard/presentation/dashboard_view/dashboard_screen.dart';
 import '../../data/repositories/splash_repository_impl.dart';
@@ -29,47 +25,15 @@ class SplashScreen extends StatelessWidget {
 class SplashView extends StatelessWidget {
   const SplashView({super.key});
 
-  Future<void> _showExitDialog(BuildContext context) async {
-    CustomDialog.show(
-      context: context,
-      icon: Icons.login_outlined,
-      title: "Exit Trade X",
-      message: "Are you sure you want to exit the application?",
-      primaryButtonText: "Exit",
-      secondaryButtonText: "Cancel",
-
-
-      onPrimaryTap: () {
-        GoogleSignInServices.signOut();
-        Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (context) => AuthSelectionView()), (route) => false);
-      },
-
-      onSecondaryTap: () {
-        Navigator.pop(context);
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return BlocListener<SplashBloc, SplashState>(
       listener: (context, state) {
-        if (state is SplashNavigateToAuth) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => DashboardScreen(
-                onWatchlistTap: () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const WatchlistScreen()));
-                },
-                onLogoutTap: () {
-                  _showExitDialog(context);
-                },
-              ),
-            ),
-          );
-        } else if (state is SplashNavigateToHome) {
-          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => DashboardScreen()));
+        // Logged-in users go to the dashboard, everyone else to login/signup.
+        if (state is SplashNavigateToHome) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const DashboardScreen()));
+        } else if (state is SplashNavigateToAuth) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const AuthSelectionView()));
         }
       },
 

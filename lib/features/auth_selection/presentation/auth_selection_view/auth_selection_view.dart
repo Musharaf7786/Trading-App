@@ -20,7 +20,7 @@ class _AuthSelectionViewState extends State<AuthSelectionView> {
 
   // Google Sign-In
   Future<void> signInWithGoogle() async {
-    if (isLoading) return;
+    // if (isLoading) return;
 
     setState(() {
       isLoading = true;
@@ -31,7 +31,7 @@ class _AuthSelectionViewState extends State<AuthSelectionView> {
 
       if (!mounted) return;
 
-      if (userCredentials != null && userCredentials.user != null) {
+      if (userCredentials != null) {
         ToastService.showSuccess(context, "User logged in successfully!");
 
         Navigator.pushReplacement(

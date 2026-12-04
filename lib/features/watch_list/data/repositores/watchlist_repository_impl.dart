@@ -1,32 +1,44 @@
-import '../../domain/entities/stock.dart';
-import '../../domain/entities/stock_quote.dart';
+import '../../../../core/market/stock.dart';
 import '../../domain/entities/watchlist.dart';
-
 import '../../domain/repositories/watchlist_repository.dart';
-
 import '../datasources/watchlist_local_datasource.dart';
-import '../datasources/mock_market_data_source.dart';
 import '../models/watchlist_model.dart';
 
 class WatchlistRepositoryImpl implements WatchlistRepository {
   final WatchlistLocalDataSource localDataSource;
-  final MockMarketDataSource marketDataSource;
+  final List<Stock> availableStocks;
 
   List<WatchlistModel> _watchlists = [];
 
-  WatchlistRepositoryImpl({required this.localDataSource, required this.marketDataSource});
+  WatchlistRepositoryImpl({required this.localDataSource, required this.availableStocks});
 
   Future<void> _save() async {
     await localDataSource.saveWatchlists(_watchlists);
   }
 
+  WatchlistModel _toModel(Watchlist watchlist) {
+    return WatchlistModel(id: watchlist.id, name: watchlist.name, stockSymbols: watchlist.stockSymbols);
+  }
+
+  String _newId() => DateTime.now().microsecondsSinceEpoch.toString();
+
   @override
   Future<List<Watchlist>> getWatchlists() async {
     _watchlists = await localDataSource.getWatchlists();
 
+    // Drop any symbol that is not part of the tradable universe.
+    final known = {for (final stock in availableStocks) stock.symbol};
+    _watchlists = _watchlists
+        .map((item) => WatchlistModel(
+              id: item.id,
+              name: item.name,
+              stockSymbols: item.stockSymbols.where(known.contains).toList(),
+            ))
+        .toList();
+
     if (_watchlists.isEmpty) {
       _watchlists = [
-        WatchlistModel(id: DateTime.now().microsecondsSinceEpoch.toString(), name: 'My Watchlist', stockSymbols: ['RELIANCE', 'TCS', 'INFY']),
+        WatchlistModel(id: _newId(), name: 'My Watchlist', stockSymbols: const ['RELIANCE', 'TCS', 'INFY']),
       ];
 
       await _save();
@@ -37,9 +49,7 @@ class WatchlistRepositoryImpl implements WatchlistRepository {
 
   @override
   Future<void> createWatchlist(String name) async {
-    final watchlist = WatchlistModel(id: DateTime.now().microsecondsSinceEpoch.toString(), name: name, stockSymbols: []);
-
-    _watchlists.add(watchlist);
+    _watchlists.add(WatchlistModel(id: _newId(), name: name, stockSymbols: const []));
 
     await _save();
   }
@@ -50,7 +60,7 @@ class WatchlistRepositoryImpl implements WatchlistRepository {
 
     if (index == -1) return;
 
-    _watchlists[index] = WatchlistModel(id: id, name: name, stockSymbols: _watchlists[index].stockSymbols);
+    _watchlists[index] = _toModel(_watchlists[index].copyWith(name: name));
 
     await _save();
   }
@@ -60,7 +70,7 @@ class WatchlistRepositoryImpl implements WatchlistRepository {
     _watchlists.removeWhere((item) => item.id == id);
 
     if (_watchlists.isEmpty) {
-      _watchlists.add(WatchlistModel(id: DateTime.now().microsecondsSinceEpoch.toString(), name: 'My Watchlist', stockSymbols: []));
+      _watchlists.add(WatchlistModel(id: _newId(), name: 'My Watchlist', stockSymbols: const []));
     }
 
     await _save();
@@ -76,9 +86,7 @@ class WatchlistRepositoryImpl implements WatchlistRepository {
 
     if (watchlist.stockSymbols.contains(symbol)) return;
 
-    final updatedSymbols = [...watchlist.stockSymbols, symbol];
-
-    _watchlists[index] = WatchlistModel(id: watchlist.id, name: watchlist.name, stockSymbols: updatedSymbols);
+    _watchlists[index] = _toModel(watchlist.copyWith(stockSymbols: [...watchlist.stockSymbols, symbol]));
 
     await _save();
   }
@@ -89,11 +97,7 @@ class WatchlistRepositoryImpl implements WatchlistRepository {
 
     if (index == -1) return;
 
-    final watchlist = _watchlists[index];
-
-    final updatedSymbols = List<String>.from(watchlist.stockSymbols)..remove(symbol);
-
-    _watchlists[index] = WatchlistModel(id: watchlist.id, name: watchlist.name, stockSymbols: updatedSymbols);
+    _watchlists[index] = _toModel(_watchlists[index].withoutSymbol(symbol));
 
     await _save();
   }
@@ -104,45 +108,11 @@ class WatchlistRepositoryImpl implements WatchlistRepository {
 
     if (index == -1) return;
 
-    final watchlist = _watchlists[index];
-
-    final symbols = List<String>.from(watchlist.stockSymbols);
-
-    if (oldIndex < 0 || oldIndex >= symbols.length || newIndex < 0 || newIndex > symbols.length) {
-      return;
-    }
-
-    if (newIndex > oldIndex) {
-      newIndex -= 1;
-    }
-
-    final item = symbols.removeAt(oldIndex);
-
-    symbols.insert(newIndex, item);
-
-    _watchlists[index] = WatchlistModel(id: watchlist.id, name: watchlist.name, stockSymbols: symbols);
+    _watchlists[index] = _toModel(_watchlists[index].reordered(oldIndex, newIndex));
 
     await _save();
   }
 
   @override
-  List<Stock> getAvailableStocks() {
-    return marketDataSource.getAvailableStocks();
-  }
-
-  @override
-  Stream<Map<String, StockQuote>> getLivePrices() {
-    return marketDataSource.priceStream;
-  }
-
-  @override
-  Map<String, StockQuote> getCurrentPrices() {
-    return marketDataSource.currentPrices;
-  }
-
-  @override
-  void dispose() {
-    marketDataSource.dispose();
-  }
-
+  List<Stock> getAvailableStocks() => availableStocks;
 }

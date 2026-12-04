@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/account/domain/entities/order_record.dart';
+import '../../../../core/market/stock.dart';
 import '../../../../core/theme/app_colors.dart';
 
-import '../../domain/entities/stock.dart';
+import '../../../order_ticket/presentation/order_ticket_view/order_ticket_screen.dart';
 
 import '../watchlist_bloc/watchlist_bloc.dart';
 import '../watchlist_bloc/watchlist_event.dart';
@@ -16,49 +18,40 @@ import 'widgets/stock_list_item.dart';
 import 'widgets/stock_picker.dart';
 import 'widgets/watchlist_empty_view.dart';
 
-class WatchlistScreen extends StatefulWidget {
-  // The parent can connect this callback to the Buy/Sell ticket.
+class WatchlistScreen extends StatelessWidget {
+  /// Optional override. By default, tapping a row opens the Buy/Sell ticket.
   final ValueChanged<Stock>? onStockTap;
 
   const WatchlistScreen({super.key, this.onStockTap});
 
   @override
-  State<WatchlistScreen> createState() => _WatchlistScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider<WatchlistBloc>(
+      create: (_) => WatchlistInjection.create()..add(LoadWatchlists()),
+      child: _WatchlistView(onStockTap: onStockTap),
+    );
+  }
 }
 
-class _WatchlistScreenState extends State<WatchlistScreen> {
-  late final Future<WatchlistBloc> _blocFuture;
+class _WatchlistView extends StatelessWidget {
+  final ValueChanged<Stock>? onStockTap;
 
-  WatchlistBloc? _bloc;
+  const _WatchlistView({this.onStockTap});
 
-  @override
-  void initState() {
-    super.initState();
-
-    _blocFuture = WatchlistInjection.initialize();
-
-    _blocFuture.then((bloc) {
-      _bloc = bloc;
-
-      bloc.add(LoadWatchlists());
-
-      if (mounted) {
-        setState(() {});
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _bloc?.close();
-
-    super.dispose();
+  void _openTicket(BuildContext context, Stock stock) {
+    if (onStockTap != null) {
+      onStockTap!(stock);
+      return;
+    }
+    OrderTicketScreen.open(context, symbol: stock.symbol, side: OrderSide.buy);
   }
 
   void _showStockPicker(BuildContext context, WatchlistState state) {
     final selectedWatchlist = state.selectedWatchlist;
 
     if (selectedWatchlist == null) return;
+
+    final bloc = context.read<WatchlistBloc>();
 
     showModalBottomSheet(
       context: context,
@@ -68,10 +61,8 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
         return StockPicker(
           stocks: state.availableStocks,
           selectedSymbols: selectedWatchlist.stockSymbols,
-
           onStockSelected: (stock) {
-            context.read<WatchlistBloc>().add(AddStockEvent(selectedWatchlist.id, stock.symbol));
-
+            bloc.add(AddStockEvent(selectedWatchlist.id, stock.symbol));
             Navigator.pop(sheetContext);
           },
         );
@@ -85,55 +76,35 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<WatchlistBloc>(
-      future: _blocFuture,
-
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            backgroundColor: AppColors.background,
-            body: Center(child: CircularProgressIndicator(color: AppColors.primary)),
-          );
-        }
-
-        if (snapshot.hasError || !snapshot.hasData) {
-          return const Scaffold(
-            backgroundColor: AppColors.background,
-            body: Center(
-              child: Text('Unable to initialize watchlist.', style: TextStyle(color: AppColors.textPrimary)),
-            ),
-          );
-        }
-
-        return BlocProvider.value(value: snapshot.data!, child: _buildWatchlist(context));
-      },
-    );
-  }
-
-  Widget _buildWatchlist(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-
       appBar: AppBar(
         backgroundColor: AppColors.background,
         elevation: 0,
-
+        iconTheme: const IconThemeData(color: AppColors.textPrimary),
         title: const Text(
           'Watchlist',
           style: TextStyle(color: AppColors.textPrimary, fontSize: 21, fontWeight: FontWeight.bold),
         ),
-
         actions: [
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.search, color: AppColors.textPrimary),
+          BlocBuilder<WatchlistBloc, WatchlistState>(
+            buildWhen: (previous, current) => previous.status != current.status,
+            builder: (context, state) {
+              return IconButton(
+                tooltip: 'Add stocks',
+                onPressed: state.status == WatchlistStatus.success ? () => _showStockPicker(context, state) : null,
+                icon: const Icon(Icons.search, color: AppColors.textPrimary),
+              );
+            },
           ),
-
           const SizedBox(width: 8),
         ],
       ),
-
-      body: BlocBuilder<WatchlistBloc, WatchlistState>(
+      body: BlocConsumer<WatchlistBloc, WatchlistState>(
+        listenWhen: (previous, current) => current.errorMessage != null && previous.errorMessage != current.errorMessage,
+        listener: (context, state) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(state.errorMessage!)));
+        },
         builder: (context, state) {
           if (state.status == WatchlistStatus.loading || state.status == WatchlistStatus.initial) {
             return const Center(child: CircularProgressIndicator(color: AppColors.primary));
@@ -156,11 +127,10 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                child: WatchlistSelector(key: const ValueKey('watchlist_selector')),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: WatchlistSelector(key: ValueKey('watchlist_selector')),
               ),
-
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(
@@ -170,11 +140,8 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                       'MY STOCKS',
                       style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1),
                     ),
-
                     TextButton.icon(
-                      onPressed: () {
-                        _showStockPicker(context, state);
-                      },
+                      onPressed: () => _showStockPicker(context, state),
                       icon: const Icon(Icons.add, size: 17),
                       label: const Text('Add Stocks'),
                       style: TextButton.styleFrom(foregroundColor: AppColors.primary),
@@ -182,97 +149,77 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                   ],
                 ),
               ),
-
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 5,
-                      child: Text(
-                        'STOCK',
-                        style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+              if (stocks.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: Text(
+                          'STOCK',
+                          style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
                       ),
-                    ),
-
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        'LAST PRICE',
-                        textAlign: TextAlign.end,
-                        style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                      Expanded(
+                        flex: 5,
+                        child: Text(
+                          'LTP / CHANGE',
+                          textAlign: TextAlign.end,
+                          style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
                       ),
-                    ),
-
-                    SizedBox(width: 48),
-                  ],
+                      SizedBox(width: 78),
+                    ],
+                  ),
                 ),
-              ),
-
               const SizedBox(height: 8),
-
               Expanded(
                 child: stocks.isEmpty
-                    ? WatchlistEmptyView(
-                        onAddStock: () {
-                          _showStockPicker(context, state);
-                        },
-                      )
+                    ? WatchlistEmptyView(onAddStock: () => _showStockPicker(context, state))
                     : ReorderableListView.builder(
+                        buildDefaultDragHandles: false,
                         itemCount: stocks.length,
-
                         onReorder: (oldIndex, newIndex) {
-                          context.read<WatchlistBloc>().add(ReorderStocksEvent(watchlistId: selected.id, oldIndex: oldIndex, newIndex: newIndex));
+                          context.read<WatchlistBloc>().add(
+                                ReorderStocksEvent(watchlistId: selected.id, oldIndex: oldIndex, newIndex: newIndex),
+                              );
                         },
-
                         itemBuilder: (context, index) {
                           final stock = stocks[index];
 
-                          // Always retrieve quotes by stock symbol.
-                          final quote = state.quotes[stock.symbol];
-
+                          // Keyed by watchlist + symbol: when rows move, each
+                          // row keeps its own element and price subscription.
                           return Dismissible(
-                            key: ValueKey(stock.symbol),
-
+                            key: ValueKey('${selected.id}_${stock.symbol}'),
                             direction: DismissDirection.endToStart,
-
-                            onDismissed: (_) {
-                              _removeStock(context, selected.id, stock.symbol);
-                            },
-
+                            onDismissed: (_) => _removeStock(context, selected.id, stock.symbol),
                             background: Container(
                               alignment: Alignment.centerRight,
                               padding: const EdgeInsets.only(right: 25),
                               color: AppColors.negative,
                               child: const Icon(Icons.delete_outline, color: Colors.white),
                             ),
-
-                            child: Row(
-                              key: ValueKey('row_${stock.symbol}'),
-                              children: [
-                                Expanded(
-                                  child: StockListItem(
-                                    stock: stock,
-                                    quote: quote,
-
-                                    onTap: () {
-                                      widget.onStockTap?.call(stock);
-                                    },
-
-                                    onRemove: () {
-                                      _removeStock(context, selected.id, stock.symbol);
-                                    },
+                            child: Material(
+                              color: AppColors.background,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: StockListItem(
+                                      stock: stock,
+                                      onTap: () => _openTicket(context, stock),
+                                      onRemove: () => _removeStock(context, selected.id, stock.symbol),
+                                    ),
                                   ),
-                                ),
-
-                                ReorderableDragStartListener(
-                                  index: index,
-                                  child: const Padding(
-                                    padding: EdgeInsets.only(right: 12),
-                                    child: Icon(Icons.drag_handle, color: AppColors.textSecondary),
+                                  ReorderableDragStartListener(
+                                    index: index,
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+                                      child: Icon(Icons.drag_handle, color: AppColors.textSecondary),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           );
                         },

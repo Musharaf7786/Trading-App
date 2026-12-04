@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
 
-import '../../../domain/entities/stock.dart';
+import '../../../../../core/market/stock.dart';
 
 class StockPicker extends StatelessWidget {
 

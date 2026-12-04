@@ -1,7 +1,6 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/di/app_dependencies.dart';
 
 import '../data/datasources/watchlist_local_datasource.dart';
-import '../data/datasources/mock_market_data_source.dart';
 import '../data/repositores/watchlist_repository_impl.dart';
 
 import '../domain/repositories/watchlist_repository.dart';
@@ -17,38 +16,22 @@ import '../domain/usecases/reorder_stocks.dart';
 import 'watchlist_bloc/watchlist_bloc.dart';
 
 class WatchlistInjection {
+  static WatchlistBloc create() {
+    final localDataSource = WatchlistLocalDataSource(AppDependencies.preferences);
 
-  static Future<WatchlistBloc> initialize() async {
-
-    final preferences = await SharedPreferences.getInstance();
-
-    final localDataSource = WatchlistLocalDataSource(
-      preferences,
-    );
-
-    final marketDataSource = MockMarketDataSource();
-
-    final WatchlistRepository repository =
-    WatchlistRepositoryImpl(
+    final WatchlistRepository repository = WatchlistRepositoryImpl(
       localDataSource: localDataSource,
-      marketDataSource: marketDataSource,
+      availableStocks: AppDependencies.marketFeed.stocks,
     );
 
     return WatchlistBloc(
       repository: repository,
-
       getWatchlists: GetWatchlists(repository),
-
       createWatchlist: CreateWatchlist(repository),
-
       renameWatchlist: RenameWatchlist(repository),
-
       deleteWatchlist: DeleteWatchlist(repository),
-
       addStock: AddStock(repository),
-
       removeStock: RemoveStock(repository),
-
       reorderStocks: ReorderStocks(repository),
     );
   }
